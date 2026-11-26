@@ -7,7 +7,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 
 from ..acceso import cursos_usuario, perfil, profesor_request
 from ..consultas.cursos import datos_curso
-from ..forms import CursoForm, NotaForm, TareaForm
+from ..forms import CursoForm, NotaForm, PlanillaNotasForm, TareaForm
 from ..graficos_cursos import graficos_curso
 from ..exploracion import contexto_exploracion
 from ..models import Estudiante
@@ -18,6 +18,7 @@ from ..servicios import (
     crear_curso as guardar_curso,
     publicar_tarea,
     registrar_nota,
+    registrar_notas_planilla,
 )
 
 
@@ -65,7 +66,18 @@ def procesar_cambio(request, sala, seccion, formularios):
     """Devuelve una redirección al guardar, o conserva el formulario con errores."""
     if not profesor_request(request) or sala.archivada:
         raise PermissionDenied
-    if seccion == "calificaciones" and "crear_nota" in request.POST:
+    if seccion == "calificaciones" and "guardar_planilla" in request.POST:
+        form = PlanillaNotasForm(request.POST, curso=sala)
+        formularios["planilla_form"] = form
+        if not form.is_valid():
+            return None
+        try:
+            registrar_notas_planilla(sala, form.notas_a_guardar())
+        except ValidationError as error:
+            form.add_error(None, error)
+            return None
+        messages.success(request, "Planilla de notas guardada.")
+    elif seccion == "calificaciones" and "crear_nota" in request.POST:
         form = NotaForm(request.POST, curso=sala)
         formularios["nota_form"] = form
         if not form.is_valid():
@@ -126,7 +138,11 @@ def curso(request, curso_id, seccion="resumen", estudiante_id=None):
         else None
     )
     semestre, anio = periodo(request, sala)
-    formularios = {"nota_form": NotaForm(curso=sala), "tarea_form": TareaForm()}
+    formularios = {
+        "nota_form": NotaForm(curso=sala),
+        "planilla_form": PlanillaNotasForm(curso=sala),
+        "tarea_form": TareaForm(),
+    }
     if request.method == "POST":
         respuesta = procesar_cambio(request, sala, seccion, formularios)
         if respuesta is not None:

@@ -39,31 +39,54 @@
   {% endif %}
 </div>
 {% if profesor and not ficha and not curso.archivada %}
-  <details class="note-entry" {% if nota_form.errors %}open{% endif %}>
-    <summary>
-      <span class="button">＋ Registrar nota</span>
-      <span class="muted">{{ curso.asignatura }} · semestre {{ curso.semestre_actual }}, {{ curso.anio_actual }}</span>
-    </summary>
-    <form
-      method="post"
-      action="{% url 'curso_seccion' curso.pk 'calificaciones' %}"
-      class="note-entry-form"
-    >
+  <section class="card gradebook">
+    <div class="panel-heading">
+      <div>
+        <h3>Planilla de notas</h3>
+        <span class="muted">Período actual · semestre {{ curso.semestre_actual }}, {{ curso.anio_actual }}</span>
+      </div>
+      <span class="muted">Notas de 1,0 a 7,0</span>
+    </div>
+    <form method="post" action="{% url 'curso_seccion' curso.pk 'calificaciones' %}">
       {% csrf_token %}
-      {{ nota_form.non_field_errors }}
-      <div>
-        <label for="{{ nota_form.estudiante.id_for_label }}">Estudiante</label>{{ nota_form.estudiante }}{{ nota_form.estudiante.errors }}
+      {{ planilla_form.non_field_errors }}
+      <div class="scroll">
+        <table class="gradebook-table">
+          <thead>
+            <tr>
+              <th scope="col">Alumno</th>
+              {% for tipo, etiqueta in planilla_form.evaluaciones %}
+                <th scope="col">{{ etiqueta }}</th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for fila in planilla_form.filas %}
+              <tr>
+                <th scope="row">{{ fila.alumno.nombre }} {{ fila.alumno.apellido }}</th>
+                {% for campo in fila.campos %}
+                  <td>
+                    {{ campo }}
+                    {% for error in campo.errors %}
+                      <span class="field-error">{{ error }}</span>
+                    {% endfor %}
+                  </td>
+                {% endfor %}
+              </tr>
+            {% empty %}
+              <tr><td colspan="4">No hay alumnos inscritos en este curso.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
       </div>
-      <div>
-        <label for="{{ nota_form.tipo_evaluacion.id_for_label }}">Evaluación</label>{{ nota_form.tipo_evaluacion }}{{ nota_form.tipo_evaluacion.errors }}
-      </div>
-      <div>
-        <label for="{{ nota_form.nota.id_for_label }}">Nota · 1,0 a 7,0</label>{{ nota_form.nota }}{{ nota_form.nota.errors }}
-      </div>
-      <button name="crear_nota">Guardar nota</button>
-      <p class="form-hint">La asignatura y el período se obtienen de este curso.</p>
+      {% if planilla_form.filas %}
+        <div class="gradebook-actions">
+          <p class="form-hint">Usa Tab para avanzar entre las notas. Deja en blanco las celdas que no quieras cambiar.</p>
+          <button name="guardar_planilla">Guardar planilla</button>
+        </div>
+      {% endif %}
     </form>
-  </details>
+  </section>
 {% endif %}
 {% include "portal/graficos.html" %}
 {% if profesor and not ficha %}

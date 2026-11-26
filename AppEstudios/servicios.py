@@ -33,6 +33,39 @@ def registrar_nota(curso, datos):
     )
 
 
+@transaction.atomic
+def registrar_notas_planilla(curso, notas):
+    actual = Sala.objects.select_for_update().get(pk=curso.pk)
+    if actual.archivada:
+        raise ValidationError("El curso está archivado.")
+    materia, _ = Materia.objects.get_or_create(nombre=actual.asignatura)
+    for datos in notas:
+        calificacion = (
+            Calificacion.objects.filter(
+                sala=actual,
+                estudiante=datos["estudiante"],
+                tipo_evaluacion=datos["tipo_evaluacion"],
+                semestre=actual.semestre_actual,
+                anio=actual.anio_actual,
+            )
+            .order_by("-pk")
+            .first()
+        )
+        if calificacion is None:
+            Calificacion.objects.create(
+                sala=actual,
+                materia=materia,
+                estudiante=datos["estudiante"],
+                tipo_evaluacion=datos["tipo_evaluacion"],
+                semestre=actual.semestre_actual,
+                anio=actual.anio_actual,
+                nota=datos["nota"],
+            )
+        else:
+            calificacion.nota = datos["nota"]
+            calificacion.save(update_fields=["nota"])
+
+
 def publicar_tarea(curso, datos):
     materia, _ = Materia.objects.get_or_create(nombre=curso.asignatura)
     return Tarea.objects.create(sala=curso, materia=materia, estudiante=None, **datos)

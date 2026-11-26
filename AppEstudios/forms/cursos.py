@@ -55,6 +55,69 @@ class NotaForm(forms.Form):
         )
 
 
+class PlanillaNotasForm(forms.Form):
+    def __init__(self, *args, curso, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.alumnos = list(
+            curso.alumnos_inscritos.order_by("apellido", "nombre", "pk")
+        )
+        self.evaluaciones = Calificacion.TIPO_EVALUACION_CHOICES
+        existentes = Calificacion.objects.filter(
+            sala=curso,
+            semestre=curso.semestre_actual,
+            anio=curso.anio_actual,
+            estudiante__in=self.alumnos,
+            tipo_evaluacion__in=[tipo for tipo, _ in self.evaluaciones],
+        ).order_by("pk")
+        iniciales = {
+            f"nota_{nota.estudiante_id}_{nota.tipo_evaluacion}": nota.nota
+            for nota in existentes
+        }
+        self.filas = []
+        for alumno in self.alumnos:
+            campos = []
+            for tipo, etiqueta in self.evaluaciones:
+                nombre = f"nota_{alumno.pk}_{tipo}"
+                self.fields[nombre] = forms.DecimalField(
+                    required=False,
+                    min_value=1,
+                    max_value=7,
+                    decimal_places=2,
+                    localize=True,
+                    initial=iniciales.get(nombre),
+                    label=f"{alumno.nombre} {alumno.apellido} · {etiqueta}",
+                    widget=forms.TextInput(
+                        attrs={
+                            "aria-label": f"{alumno.nombre} {alumno.apellido} · {etiqueta}",
+                            "autocomplete": "off",
+                            "class": "gradebook-input",
+                            "inputmode": "decimal",
+                            "placeholder": "—",
+                        }
+                    ),
+                )
+                campos.append(self[nombre])
+            self.filas.append({"alumno": alumno, "campos": campos})
+
+    def clean(self):
+        datos = super().clean()
+        if not any(valor is not None for valor in datos.values()):
+            raise forms.ValidationError("Ingresa al menos una nota antes de guardar.")
+        return datos
+
+    def notas_a_guardar(self):
+        return [
+            {
+                "estudiante": alumno,
+                "tipo_evaluacion": tipo,
+                "nota": self.cleaned_data[f"nota_{alumno.pk}_{tipo}"],
+            }
+            for alumno in self.alumnos
+            for tipo, _ in self.evaluaciones
+            if self.cleaned_data.get(f"nota_{alumno.pk}_{tipo}") is not None
+        ]
+
+
 class TareaForm(forms.Form):
     titulo = forms.CharField(max_length=200, label="Título")
     fecha_entrega = forms.DateField(

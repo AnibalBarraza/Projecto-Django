@@ -2,7 +2,7 @@
 
 from datetime import date
 from django.urls import reverse
-from ..models import Sala, Calificacion, Tarea
+from ..models import Sala, Calificacion, Inscripcion, Tarea
 
 
 from .base import PortalTestCase
@@ -261,6 +261,73 @@ class CursosTests(PortalTestCase):
         self.assertEqual(
             set(self.a.calificaciones.values_list("nota", flat=True)), {1.0, 7.0}
         )
+
+    def test_gradebook_saves_and_updates_multiple_exam_columns(self):
+        self.login(self.prof)
+        Inscripcion.objects.create(estudiante=self.est2, sala=self.a)
+        response = self.client.get(self.url(self.a, "calificaciones"))
+        self.assertContains(response, "Planilla de notas")
+        self.assertContains(response, "Alumno")
+        self.assertContains(response, "Certamen 1")
+        self.assertContains(response, "Certamen 2")
+        self.assertContains(response, "Control")
+
+        payload = {
+            "guardar_planilla": "",
+            f"nota_{self.est.pk}_certamen_1": "5,5",
+            f"nota_{self.est.pk}_certamen_2": "6,0",
+            f"nota_{self.est2.pk}_control": "4,5",
+        }
+        response = self.client.post(self.url(self.a, "calificaciones"), payload)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.a.calificaciones.count(), 3)
+        self.assertEqual(
+            set(
+                self.a.calificaciones.values_list("estudiante_id", "tipo_evaluacion", "nota")
+            ),
+            {
+                (self.est.pk, "certamen_1", 5.5),
+                (self.est.pk, "certamen_2", 6.0),
+                (self.est2.pk, "control", 4.5),
+            },
+        )
+
+        payload[f"nota_{self.est.pk}_certamen_1"] = "6,5"
+        del payload[f"nota_{self.est.pk}_certamen_2"]
+        response = self.client.post(self.url(self.a, "calificaciones"), payload)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.a.calificaciones.count(), 3)
+        self.assertEqual(
+            self.a.calificaciones.get(
+                estudiante=self.est, tipo_evaluacion="certamen_1"
+            ).nota,
+            6.5,
+        )
+        self.assertEqual(
+            self.a.calificaciones.get(
+                estudiante=self.est, tipo_evaluacion="certamen_2"
+            ).nota,
+            6.0,
+        )
+
+    def test_gradebook_rejects_invalid_and_empty_submissions(self):
+        self.login(self.prof)
+        invalid = self.client.post(
+            self.url(self.a, "calificaciones"),
+            {
+                "guardar_planilla": "",
+                f"nota_{self.est.pk}_certamen_1": "7,1",
+            },
+        )
+        self.assertEqual(invalid.status_code, 200)
+        self.assertTrue(invalid.context["planilla_form"].has_error(
+            f"nota_{self.est.pk}_certamen_1"
+        ))
+        empty = self.client.post(
+            self.url(self.a, "calificaciones"), {"guardar_planilla": ""}
+        )
+        self.assertTrue(empty.context["planilla_form"].non_field_errors())
+        self.assertFalse(Calificacion.objects.exists())
 
     def test_evaluation_is_selected_and_saved(self):
         self.login(self.prof)
