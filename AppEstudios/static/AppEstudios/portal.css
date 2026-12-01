@@ -802,6 +802,56 @@ article.panel {
     overflow: hidden;
 }
 
+.gradebook {
+    margin: 18px 0;
+    padding: 0;
+    overflow: hidden;
+}
+
+.gradebook-summary {
+    list-style: none;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 17px 20px;
+    cursor: pointer;
+}
+
+.gradebook-summary::-webkit-details-marker {
+    display: none;
+}
+
+.gradebook-label {
+    display: block;
+    font-size: 13px;
+    margin-bottom: 4px;
+}
+
+.gradebook-label-open,
+.gradebook[open] .gradebook-label-closed {
+    display: none;
+}
+
+.gradebook[open] .gradebook-label-open {
+    display: block;
+}
+
+.gradebook-summary::after {
+    content: "⌄";
+    color: var(--muted);
+    font-size: 18px;
+    transition: transform .2s ease;
+}
+
+.gradebook[open] .gradebook-summary::after {
+    transform: rotate(180deg);
+}
+
+.gradebook-body {
+    border-top: 1px solid var(--border);
+}
+
 .notes-register>summary {
     list-style: none;
     display: flex;
@@ -1359,6 +1409,7 @@ progress {
     }
 
     .notes-register>summary,
+    .gradebook-summary,
     .panel-heading {
         padding: 14px 16px;
     }

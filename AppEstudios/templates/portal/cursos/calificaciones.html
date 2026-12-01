@@ -39,14 +39,16 @@
   {% endif %}
 </div>
 {% if profesor and not ficha and not curso.archivada %}
-  <section class="card gradebook">
-    <div class="panel-heading">
+  <details class="card gradebook">
+    <summary class="gradebook-summary">
       <div>
-        <h3>Planilla de notas</h3>
+        <strong class="gradebook-label gradebook-label-closed">Desplegar notas</strong>
+        <strong class="gradebook-label gradebook-label-open">Cerrar notas</strong>
         <span class="muted">Período actual · semestre {{ curso.semestre_actual }}, {{ curso.anio_actual }}</span>
       </div>
       <span class="muted">Notas de 1,0 a 7,0</span>
-    </div>
+    </summary>
+    <div class="gradebook-body">
     <form method="post" action="{% url 'curso_seccion' curso.pk 'calificaciones' %}">
       {% csrf_token %}
       {{ planilla_form.non_field_errors }}
@@ -86,7 +88,8 @@
         </div>
       {% endif %}
     </form>
-  </section>
+    </div>
+  </details>
 {% endif %}
 {% include "portal/graficos.html" %}
 {% if profesor and not ficha %}
